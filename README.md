@@ -201,13 +201,6 @@ This project proves it's possible — and documents every step so others don't s
 
 ---
 
-## 👤 Author
-
-**Ishant Jaiswal**  
-B.Tech Robotics & Automation · India  
-Building robots from scratch since before it was documented.
-
-
 ---
 
 <div align="center">

@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#09111f">
+  <title>YKM-FC RC Controller</title>
+  <style>
+    :root { color-scheme: dark; font: 16px system-ui, sans-serif; background: #09111f; color: #e7f1ff; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
+    header, footer { padding: .8rem 1rem; background: #101c30; display: flex; justify-content: space-between; gap: .75rem; align-items: center; }
+    header { border-bottom: 1px solid #263954; }
+    footer { border-top: 1px solid #263954; font: .8rem ui-monospace, monospace; flex-wrap: wrap; }
+    main { flex: 1; display: grid; grid-template-columns: 1fr auto 1fr; gap: clamp(.5rem, 3vw, 2rem); align-items: center; padding: 1rem; }
+    .status { color: #ff7777; font-weight: 700; }
+    .status.connected { color: #66e6a3; }
+    .stick-wrap { text-align: center; min-width: 0; }
+    .stick { width: min(38vw, 250px); aspect-ratio: 1; margin: auto; position: relative; border: 2px solid #49617e; border-radius: 50%; background: radial-gradient(circle, #15243b, #0d1728); touch-action: none; }
+    .stick::before, .stick::after { content: ""; position: absolute; background: #49617e66; }
+    .stick::before { width: 1px; height: 84%; top: 8%; left: 50%; }
+    .stick::after { height: 1px; width: 84%; left: 8%; top: 50%; }
+    .puck { position: absolute; z-index: 1; width: 25%; aspect-ratio: 1; border-radius: 50%; background: #39bdf8; box-shadow: 0 0 18px #39bdf899; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+    .readout { color: #8edcff; font: .8rem ui-monospace, monospace; margin-top: .65rem; }
+    .controls { width: min(190px, 30vw); display: grid; gap: .65rem; text-align: center; }
+    button { border: 1px solid #35506e; border-radius: .6rem; padding: .75rem .5rem; color: #e7f1ff; background: #1a2c45; font-weight: 700; touch-action: manipulation; }
+    #arm { background: #a4313b; }
+    #arm.armed { background: #18764b; }
+    .modes, .aux { display: grid; grid-template-columns: repeat(3, 1fr); gap: .25rem; }
+    .aux { grid-template-columns: repeat(2, 1fr); }
+    button.active { outline: 2px solid #39bdf8; color: #8edcff; }
+    .caption { color: #99abc1; font-size: .75rem; }
+    @media (max-width: 700px) {
+      main { grid-template-columns: 1fr 1fr; gap: .5rem; padding: .6rem; }
+      .controls { grid-column: 1 / -1; grid-row: 2; width: 100%; display: flex; flex-wrap: wrap; justify-content: center; }
+      .controls > * { flex: 1 1 42%; }
+      .stick { width: min(43vw, 220px); }
+      header { font-size: .85rem; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>YKM-FC RC</strong>
+    <span id="status" class="status">DISCONNECTED</span>
+  </header>
+  <main>
+    <section class="stick-wrap">
+      <div class="caption">YAW / THROTTLE</div>
+      <div id="left-stick" class="stick"><div id="left-puck" class="puck"></div></div>
+      <div id="left-readout" class="readout">THR 1000 · YAW 1500</div>
+    </section>
+    <section class="controls">
+      <button id="arm">DISARMED · tap to arm</button>
+      <div class="caption">ARM requires throttle at 1000</div>
+      <div class="caption">AUX2 mode</div>
+      <div class="modes">
+        <button data-aux2="1000" class="active">ANGLE</button>
+        <button data-aux2="1500">HORIZON</button>
+        <button data-aux2="2000">ACRO</button>
+      </div>
+      <div class="aux">
+        <button id="aux3">AUX3 OFF</button>
+        <button id="aux4">AUX4 OFF</button>
+      </div>
+      <button id="cut">CUT THROTTLE</button>
+    </section>
+    <section class="stick-wrap">
+      <div class="caption">ROLL / PITCH</div>
+      <div id="right-stick" class="stick"><div id="right-puck" class="puck"></div></div>
+      <div id="right-readout" class="readout">ROLL 1500 · PITCH 1500</div>
+    </section>
+  </main>
+  <footer>
+    <span>50 Hz · 8 × uint16 LE</span>
+    <span id="channels">R1500 P1500 T1000 Y1500 A1:1000 A2:1000 A3:1000 A4:1000</span>
+  </footer>
+  <script>
+    'use strict';
+    const BRIDGE_URL = 'ws://192.168.4.1:81/';
+    const rc = { roll: 1500, pitch: 1500, throttle: 1000, yaw: 1500, aux1: 1000, aux2: 1000, aux3: 1000, aux4: 1000 };
+    const status = document.getElementById('status');
+    let socket;
+    let armed = false;
+    let lastPing = 0;
+
+    function updateReadouts() {
+      document.getElementById('left-readout').textContent = `THR ${rc.throttle} · YAW ${rc.yaw}`;
+      document.getElementById('right-readout').textContent = `ROLL ${rc.roll} · PITCH ${rc.pitch}`;
+      document.getElementById('channels').textContent =
+        `R${rc.roll} P${rc.pitch} T${rc.throttle} Y${rc.yaw} A1:${rc.aux1} A2:${rc.aux2} A3:${rc.aux3} A4:${rc.aux4}`;
+    }
+
+    function disarm() {
+      armed = false;
+      rc.aux1 = 1000;
+      const button = document.getElementById('arm');
+      button.textContent = 'DISARMED · tap to arm';
+      button.classList.remove('armed');
+      updateReadouts();
+    }
+
+    document.getElementById('arm').addEventListener('click', () => {
+      if (armed) return disarm();
+      if (rc.throttle > 1050) {
+        window.alert('Lower throttle to 1000 before arming.');
+        return;
+      }
+      armed = true;
+      rc.aux1 = 2000;
+      document.getElementById('arm').textContent = 'ARMED · tap to disarm';
+      document.getElementById('arm').classList.add('armed');
+      updateReadouts();
+    });
+
+    document.getElementById('cut').addEventListener('click', () => {
+      rc.throttle = 1000;
+      placeLeftPuck();
+      updateReadouts();
+    });
+    document.querySelectorAll('[data-aux2]').forEach((button) => {
+      button.addEventListener('click', () => {
+        document.querySelectorAll('[data-aux2]').forEach((item) => item.classList.remove('active'));
+        button.classList.add('active');
+        rc.aux2 = Number(button.dataset.aux2);
+        updateReadouts();
+      });
+    });
+    [['aux3', 'aux3'], ['aux4', 'aux4']].forEach(([id, channel]) => {
+      document.getElementById(id).addEventListener('click', (event) => {
+        rc[channel] = rc[channel] === 1000 ? 2000 : 1000;
+        event.currentTarget.textContent = `${id.toUpperCase()} ${rc[channel] === 2000 ? 'ON' : 'OFF'}`;
+        event.currentTarget.classList.toggle('active', rc[channel] === 2000);
+        updateReadouts();
+      });
+    });
+
+    function setupStick(boxId, puckId, axis) {
+      const box = document.getElementById(boxId);
+      const puck = document.getElementById(puckId);
+      let pointerId = null;
+      function move(x, y) {
+        const rect = box.getBoundingClientRect();
+        const maxRadius = rect.width / 2 - 20;
+        let dx = x - (rect.left + rect.width / 2);
+        let dy = y - (rect.top + rect.height / 2);
+        const distance = Math.hypot(dx, dy);
+        if (distance > maxRadius) {
+          dx *= maxRadius / distance;
+          dy *= maxRadius / distance;
+        }
+        const nx = dx / maxRadius;
+        const ny = dy / maxRadius;
+        puck.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+        if (axis === 'left') {
+          rc.throttle = Math.round(1500 - ny * 500);
+          rc.yaw = Math.round(1500 + nx * 500);
+        } else {
+          rc.roll = Math.round(1500 + nx * 500);
+          rc.pitch = Math.round(1500 - ny * 500);
+        }
+        updateReadouts();
+      }
+      box.addEventListener('pointerdown', (event) => {
+        if (pointerId !== null) return;
+        event.preventDefault();
+        pointerId = event.pointerId;
+        box.setPointerCapture(pointerId);
+        move(event.clientX, event.clientY);
+      });
+      box.addEventListener('pointermove', (event) => {
+        if (event.pointerId === pointerId) move(event.clientX, event.clientY);
+      });
+      function release(event) {
+        if (event.pointerId !== pointerId) return;
+        pointerId = null;
+        if (axis === 'right') {
+          rc.roll = 1500;
+          rc.pitch = 1500;
+          puck.style.transform = 'translate(-50%, -50%)';
+        } else {
+          rc.yaw = 1500;
+          placeLeftPuck();
+        }
+        updateReadouts();
+      }
+      box.addEventListener('pointerup', release);
+      box.addEventListener('pointercancel', release);
+    }
+
+    function placeLeftPuck() {
+      const box = document.getElementById('left-stick');
+      const puck = document.getElementById('left-puck');
+      const maxRadius = box.clientWidth / 2 - 20;
+      const dx = ((rc.yaw - 1500) / 500) * maxRadius;
+      const dy = -((rc.throttle - 1500) / 500) * maxRadius;
+      puck.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+    }
+    setupStick('left-stick', 'left-puck', 'left');
+    setupStick('right-stick', 'right-puck', 'right');
+
+    function connect() {
+      socket = new WebSocket(BRIDGE_URL);
+      socket.binaryType = 'arraybuffer';
+      socket.onopen = () => {
+        status.textContent = 'CONNECTED';
+        status.classList.add('connected');
+        lastPing = Date.now();
+        socket.send(`P${lastPing}`);
+      };
+      socket.onclose = () => {
+        status.textContent = 'DISCONNECTED';
+        status.classList.remove('connected');
+        disarm();
+        window.setTimeout(connect, 1500);
+      };
+      socket.onerror = () => socket.close();
+      socket.onmessage = (event) => {
+        try {
+          const response = JSON.parse(event.data);
+          if (response.t) document.title = `YKM-FC RC · ${Date.now() - Number(response.t)} ms`;
+        } catch (_) {}
+      };
+    }
+
+    window.setInterval(() => {
+      if (!socket || socket.readyState !== WebSocket.OPEN) return;
+      const frame = new ArrayBuffer(16);
+      const view = new DataView(frame);
+      [rc.roll, rc.pitch, rc.throttle, rc.yaw, rc.aux1, rc.aux2, rc.aux3, rc.aux4]
+        .forEach((value, index) => view.setUint16(index * 2, value, true));
+      socket.send(frame);
+      const now = Date.now();
+      if (now - lastPing > 1000) {
+        lastPing = now;
+        socket.send(`P${lastPing}`);
+      }
+    }, 20);
+
+    updateReadouts();
+    placeLeftPuck();
+    connect();
+  </script>
+</body>
+</html>

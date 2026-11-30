@@ -1,212 +1,151 @@
-[README (2).md](https://github.com/user-attachments/files/28266858/README.2.md)
-<div align="center">
+# YKM-FC v2.0
 
-<!-- ANIMATED HEADER -->
-<img src="https://capsule-render.vercel.app/api?type=venom&height=200&text=YKM-FC&fontSize=80&color=0:0a0a0a,100:1a1a2e&stroke=00ff88&strokeWidth=2&fontColor=00ff88&animation=fadeIn" width="100%"/>
+A monorepo for the ESP32-C3 flight controller, ESP-12 WebSocket-to-ESP-NOW bridge, and phone RC controller. Hardware constraints and packet layout are fixed in [`.github/copilot-instructions.md`](.github/copilot-instructions.md).
 
-```
-                        ╔════════════════════════════════════════════════════╗
-                        ║  ██╗   ██╗██╗  ██╗███╗   ███╗    ███████╗ ██████╗  ║
-                        ║  ╚██╗ ██╔╝██║ ██╔╝████╗ ████║    ██╔════╝██╔════╝  ║
-                        ║   ╚████╔╝ █████╔╝ ██╔████╔██║    █████╗  ██║       ║
-                        ║    ╚██╔╝  ██╔═██╗ ██║╚██╔╝██║    ██╔══╝  ██║       ║
-                        ║     ██║   ██║  ██╗██║ ╚═╝ ██║    ██║     ╚██████╗  ║
-                        ║     ╚═╝   ╚═╝  ╚═╝╚═╝     ╚═╝    ╚═╝      ╚═════╝  ║
-                        ║                                                    ║
-                        ║          ESP32-C3 · MICRO DRONE FLIGHT CONTROLLER  ║
-                        ╚════════════════════════════════════════════════════╝
-```
+> **Hardware status:** The original YKM-FC checkout contained documentation but no flight-controller firmware source. The v2 FC carries forward the control semantics from the supplied 315-line FC sketch, including throttle/arming gates, PID signs and limits, integration gating, QuadX mixing, and radio-loss disarm. The monorepo version has not been hardware-tested in this session. Verify it on a propeller-free bench before any powered motor test or flight; do not treat source constants as evidence of flight readiness.
 
-<img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=700&size=18&pause=1000&color=00FF88&center=true&vCenter=true&width=600&lines=First+ESP32-C3+Betaflight+Flight+Controller;Custom+Discrete+MOSFET+Motor+Driver;816+Coreless+%7C+WiFi+Autonomous+Hover;Built+from+scratch.+No+shortcuts." alt="Typing SVG" />
+## Architecture
 
-<br/>
-
-![ESP32-C3](https://img.shields.io/badge/MCU-ESP32--C3-ff4444?style=for-the-badge&logo=espressif&logoColor=white)
-![Betaflight](https://img.shields.io/badge/Firmware-Betaflight_4.4.0-00ff88?style=for-the-badge)
-![Status](https://img.shields.io/badge/Status-IN_DEVELOPMENT-ffaa00?style=for-the-badge)
-![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)
-
-</div>
-
----
-
-## ⚡ What is YKM-FC?
-
-> **The world's first documented ESP32-C3 micro drone flight controller running Betaflight.**
-
-Most people said it couldn't be done. ESP32-C3 is flagged *experimental* in ESP-FC. No pre-built binary exists. No community reference. Built it anyway.
-
-This is a **fully custom micro quadcopter** — from discrete MOSFET motor drivers to compiled-from-source Betaflight firmware — designed to autonomously stabilize and hover on a 1S LiPo, controlled over WiFi.
-
----
-
-## 🔧 Hardware Stack
-
-```
-┌─────────────────────────────────────────────────────┐
-│                   YKM-FC v0.1                       │
-│                                                     │
-│   [ESP32-C3] ──I2C──► [MPU6050]                     │
-│       │                                             │
-│    GPIO 1,2,3,4                                     │
-│       │                                             │
-│   [SI2306A] ×4  ◄── MOSFET Motor Driver             │
-│   [SS14]    ×4  ◄── Flyback Protection              │
-│       │                                             │
-│   [816 Motors] ×4  (2CW + 2CCW)                     │
-│       │                                             │
-│   [300mAh 1S LiPo] ◄── SS14 diode → 3.4V ESP32      │
-└─────────────────────────────────────────────────────┘
+```text
+Phone browser
+    │ Wi-Fi AP + WebSocket, ws://192.168.4.1:81/ (16-byte binary frame, 50 Hz)
+    ▼
+ESP-12 / ESP8266 transmitter bridge
+    │ ESP-NOW, channel 1 (14-byte MessageRc, 50 Hz)
+    ▼
+ESP32-C3 SuperMini flight controller ── I2C ── MPU6050
+    │
+    └── Four 20 kHz, 8-bit PWM outputs ── motor drivers
 ```
 
-| Component | Choice | Why |
-|-----------|--------|-----|
-| **MCU** | ESP32-C3 | 160MHz, WiFi, 400KB RAM |
-| **IMU** | MPU6050 | I2C, cheap, proven |
-| **Motors** | 816 Coreless | 4×~28g thrust, 1S compatible |
-| **Driver** | SI2306A MOSFET | 5.8A, low Rds, SOT-23 |
-| **Protection** | SS14 Schottky | Flyback + power rail |
-| **Battery** | 300mAh 1S LiPo | From salvaged TWS earphones |
-| **Firmware** | ESP-FC (ESP-FC compiled for C3) | Betaflight compatible |
+The bridge hosts AP `YKM-DRONE` (`12345678`) at `192.168.4.1`. It receives eight little-endian `uint16_t` microsecond channels, converts AUX1–AUX4 to signed values, adds the 14-byte protocol checksum, and broadcasts over ESP-NOW. Edit `TARGET_FC_MAC` in the transmitter sketch to use a unicast peer; its default is broadcast.
 
----
+## Repository layout
 
-## 🏗️ Motor Layout
+| Path | Purpose |
+|---|---|
+| `shared/protocol.h` | Packed radio packet, XOR checksum, AUX conversion |
+| `firmware-fc/firmware-fc.ino` | ESP32-C3 receiver, MPU6050, filters, PID, mixer, motor failsafe |
+| `firmware-tx/firmware-tx.ino` | ESP-12 SoftAP, WebSocket server, ESP-NOW transmitter |
+| `app/controller_app.html` | Phone browser RC controller |
+| `tests/protocol_test.cpp` | Host-side packet and helper checks |
+| `tests/app_frame_test.js` | Phone frame emission and bridge contract check |
 
-```
-        FRONT
-    
-  M1(CW) ──┬── M2(CCW)
-     ╲     │     ╱
-      ╲    YKM  ╱
-      ╱    │    ╲
-     ╱     │     ╲
-  M4(CCW)──┴── M3(CW)
+The phone controller is a lightweight recreation aligned with the source repository's [`web/controller_app.html`](https://github.com/Ishu1519/ESP-FC-ESP-NOW-Web-RC/blob/main/web/controller_app.html) and the required channel protocol.
 
-         BACK
+## Branch preservation
 
-GPIO Map:  M1→GPIO3  M2→GPIO1  M3→GPIO2  M4→GPIO4
-PWM:       20kHz  ·  8-bit  ·  No ESC
+The original checkout is preserved by `legacy-v1` at baseline commit `486a91d1ee9e55214ff40a1ad6167288a0b400cb`. This isolated worktree is on `ishu1519-ykm-fc-v2-rebuild`; the `main` branch is active in a separate checkout and was not modified directly. After reviewing and committing the v2 changes on this branch, fast-forward the main checkout with:
+
+```powershell
+# On the v2 worktree, after review:
+git add -A
+git commit -m "Rebuild YKM-FC monorepo as v2"
+
+# From the main checkout (only succeeds if main can fast-forward):
+git merge --ff-only ishu1519-ykm-fc-v2-rebuild
 ```
 
----
+`--ff-only` leaves `main` unchanged if it has diverged.
 
-## ⚙️ Motor Driver Circuit (Per Motor × 4)
+## Fixed radio protocol
 
-```
-LiPo+ ──────────────────── Motor(+)
-                                 │
-                            [816 Motor]
-                                 │
-                          Motor(-) ──── DRAIN [SI2306A]
-                          SOURCE ──────────────── GND
-                          GATE ──── 100Ω ──── ESP32 GPIO
-                          GATE ──── 10kΩ ──── GND
+`MessageRc` is packed to exactly 14 bytes:
 
-SS14: Cathode→LiPo+  Anode→DRAIN  [Flyback Protection]
-100nF cap across motor terminals  [Decoupling]
-```
+| Bytes | Field | Meaning |
+|---:|---|---|
+| 0 | `type` | `0x01` (`RC_DATA`) |
+| 1–8 | `ch1`–`ch4` | Roll, pitch, throttle, yaw; `uint16_t`, 1000–2000 us |
+| 9–12 | `ch5`–`ch8` | AUX1–AUX4; `int8_t`, -100 to +100 |
+| 13 | `csum` | XOR of bytes 0–12 |
 
-**No ESCs. No integrated driver ICs. Pure discrete design.**
-Cost per channel: ~₹15. Total driver cost: ~₹60.
+The phone frame is exactly 16 bytes: eight little-endian `uint16_t` values in roll, pitch, throttle, yaw, AUX1, AUX2, AUX3, AUX4 order. AUX1 greater than zero means armed. The ESP-12 rejects frames with a wrong length or channel outside 1000–2000 us.
 
----
+## Flight controller pinout
 
-## Real model look
+| Function | ESP32-C3 SuperMini pin | Fixed setting |
+|---|---:|---|
+| Front-left motor (CW) | GPIO4 | LEDC, 20 kHz, 8-bit |
+| Front-right motor (CCW) | GPIO5 | LEDC, 20 kHz, 8-bit |
+| Back-left motor (CCW) | GPIO6 | LEDC, 20 kHz, 8-bit |
+| Back-right motor (CW) | GPIO10 | LEDC, 20 kHz, 8-bit |
+| MPU6050 SDA | GPIO8 | I2C, address `0x68` |
+| MPU6050 SCL | GPIO9 | I2C, 400 kHz |
 
-<img width="1500" height="1500" alt="WhatsApp Image 2026-06-13 at 3 52 01 AM" src="https://github.com/user-attachments/assets/aa4fab95-bdf8-4e63-b461-b7aab244039d" />
-** where, it's dimensions are 40mmX40mm with hight of 11mm of mid ring and 15mm of motor holder **
+The MPU6050 is configured for 42 Hz DLPF (`0x1A = 0x03`), +/-250 deg/s gyro, and +/-2 g accelerometer. Boot calibration averages 400 stationary gyro samples. The requested 250 Hz loop, PT1 filters, complementary filter, PID gains, integral clamp, QuadX mixer, and minimum idle are declared in the FC sketch. A 500 ms loss of valid RC packets disarms and stops the motors. There is no battery ADC implementation.
 
-## 🚀 Firmware
+## QuadX motor rotation map
 
-Built from source using **ESP-FC** by [@rtlopez](https://github.com/rtlopez/esp-fc) — compiled specifically for ESP32-C3 via PlatformIO.
+```text
+                         FRONT
 
-```bash
-# Clone and build
-git clone https://github.com/rtlopez/esp-fc
-cd esp-fc
-pio run -e esp32c3 -t upload
-```
+             FL: GPIO4             FR: GPIO5
+                CW                    CCW
+                   \                /
+                    \   MPU6050    /
+                    /              \
+                   /                \
+             BL: GPIO6             BR: GPIO10
+                CCW                   CW
 
-> Pre-built binary for ESP32-C3 doesn't exist in official releases.  
-> This repo provides the first compiled `firmware.bin` for C3.
-
-### Flash via Web Flasher
-1. Go to [espressif.github.io/esptool-js](https://espressif.github.io/esptool-js)
-2. Upload `firmware_0x00.bin`
-3. Set address to `0x0`
-4. Flash
-
----
-
-## 📡 Betaflight CLI Config
-
-```bash
-# Motor pin mapping
-resource MOTOR 1 3
-resource MOTOR 2 1
-resource MOTOR 3 2
-resource MOTOR 4 4
-
-# PWM settings for brushed motors
-set motor_pwm_protocol = PWM
-set motor_pwm_rate = 20000
-
-# Frame and gyro
-set mixer = QUADX
-set gyro_to_use = FIRST
-set align_gyro = CW0
-set align_acc = CW0
-
-save
+                          BACK
 ```
 
----
+These are the specified physical locations and motor rotations; confirm actual motor wiring and propeller orientation with props removed. Do not infer a safe flight direction from the diagram alone.
 
-## 📊 Specifications
+## Build and flash
 
-| Spec | Value |
-|------|-------|
-| **All-up Weight** | ~35g (target) |
-| **Thrust (total)** | ~112g max |
-| **Thrust/Weight** | ~3.2:1 |
-| **Flight Time** | ~8 min (estimated) |
-| **Control** | WiFi / Autonomous |
-| **Frame Size** | ~50mm |
-| **Battery** | 3.7V 300mAh 1S |
-| **Hover Throttle** | ~50-60% |
+Use the Arduino IDE with the **ESP32 by Espressif** board package and **ESP8266 by ESP8266 Community** package. Select **ESP32C3 Dev Module** for the FC and an ESP-12/ESP-12E board for the bridge. The FC sketch supports Arduino-ESP32 core 2.x and 3.x LEDC APIs. Install Markus Sattler's **WebSockets** library for the ESP8266 sketch. Open each `.ino` from its own directory and select the corresponding board and serial port.
 
----
+1. Build and upload `firmware-tx/firmware-tx.ino` to the ESP-12. Join `YKM-DRONE` from the phone and verify the bridge's serial output says it is serving `192.168.4.1` and WebSocket port 81.
+2. Build and upload `firmware-fc/firmware-fc.ino` to the ESP32-C3. Its serial output prints the station MAC and gyro calibration status.
+3. Open `app/controller_app.html` in the phone browser while connected to the bridge AP. The default endpoint is `ws://192.168.4.1:81/`.
 
-## 🗺️ Roadmap
+In Arduino IDE, choose **Sketch → Export Compiled Binary** for each sketch. For the ESP32-C3 export, merge the bootloader, partition table, and application binary, then flash the merged image:
 
-- [x] Firmware compiled for ESP32-C3
-- [x] Betaflight configurator connected
-- [x] Motor GPIO mapping defined
-- [x] MPU6050 integration verified
-- [x] Motor driver PCB assembled
-- [x] First armed spin test
-- [x] PID tuning on test rig
-- [ ] First autonomous hover
-- [x] WiFi telemetry stream
-- [x] Conference/paper submission
+```powershell
+# Install esptool once if needed: python -m pip install esptool
+python -m esptool --chip esp32c3 merge-bin --flash-mode dio --flash-size 4MB `
+  -o firmware-fc-merged.bin `
+  0x0 firmware-fc.ino.bootloader.bin `
+  0x8000 firmware-fc.ino.partitions.bin `
+  0x10000 firmware-fc.ino.bin
+python -m esptool --chip esp32c3 --port COM5 --baud 460800 write-flash 0x0 firmware-fc-merged.bin
+```
 
----
+Some board-package configurations also export `boot_app0.bin`; include it only if the generated upload command lists it, at that command's offset (commonly `0xe000`).
 
-## 🧠 Why This Matters
+The ESP8266 exported sketch binary can be flashed directly:
 
-ESP32-C3 has no hardware FPU, single core, and was flagged *experimental* by ESP-FC maintainers. No binary existed. No one had publicly documented running Betaflight on C3.
+```powershell
+python -m esptool --chip esp8266 --port COM5 --baud 460800 write-flash --flash-mode dio 0x0 firmware-tx.ino.bin
+```
 
-This project proves it's possible — and documents every step so others don't start from zero.
+Replace `COM5` with the actual serial port and run these commands from the directory containing the exported files. If filenames or offsets differ for the selected board package, use its generated upload command/offsets. Never flash an application-only ESP32 `.bin` at `0x0`. Arduino IDE's normal **Upload** action is the safest option because it selects the correct image offsets automatically.
 
----
+## Pre-flight and bench checks
 
----
+1. Remove all propellers before powering either firmware for initial checks. Confirm the MPU6050 is stationary through boot calibration, the printed FC MAC is recorded if unicast is configured, and the ESP-12 AP is on channel 1.
+2. With motors disconnected or propellers removed, connect the phone to `YKM-DRONE`, open the controller, and confirm the WebSocket status changes to connected and channel readouts move as expected.
+3. Confirm the transmitter receives valid 16-byte frames and the FC responds only to `RC_DATA` packets with a valid checksum. Verify the bridge restores throttle and AUX1 to 1000 when phone frames stop.
+4. Verify the FC's 500 ms radio-loss behavior stops all PWM outputs. Verify disarmed outputs stay zero. Test motor order and direction individually with propellers removed.
+5. Before any flight test, inspect the frame, motor drivers, propeller orientation, battery/power wiring, and failsafe behavior. Start with a restrained, low-power test in a clear area; this source has not yet been flight-validated.
 
-<div align="center">
+## Host-side protocol check
 
-**If this helped you — star it. If you improved it — PR it.**
+With a C++11 compiler installed, compile and run the portable protocol test from the repository root:
 
-![Footer](https://capsule-render.vercel.app/api?type=waving&color=0:0a0a0a,100:00ff88&height=80&section=footer)
+```powershell
+g++ -std=c++11 -Wall -Wextra -Werror tests/protocol_test.cpp -o protocol_test.exe
+.\protocol_test.exe
+```
 
-</div>
+The phone-to-bridge frame test runs with Node.js:
+
+```powershell
+node .\tests\app_frame_test.js
+```
+
+## Hardware validation limitation
+
+The Node test validates the app's emitted 16-byte little-endian frame and the bridge frame contract. `tests/protocol_test.cpp` covers protocol layout, AUX conversion, and checksum behavior, but could not be run here because no host C++ compiler is installed. Both firmware sketches were compiled with temporary PlatformIO projects (ESP32 Arduino core 2.0.17 and ESP8266 core 3.1.2), and the merged ESP32-C3 image command was checked. No board hardware is attached, so flashing and flight checks remain unverified.

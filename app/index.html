@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>ESP-FC RC Controller</title>
+<style>
+  :root {
+    --bg: #090d16;
+    --card: rgba(22, 30, 46, 0.75);
+    --border: rgba(56, 189, 248, 0.2);
+    --cyan: #38bdf8;
+    --cyan-glow: rgba(56, 189, 248, 0.4);
+    --green: #22c55e;
+    --green-glow: rgba(34, 197, 94, 0.4);
+    --red: #ef4444;
+    --red-glow: rgba(239, 68, 68, 0.4);
+    --amber: #f59e0b;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+  body {
+    background: radial-gradient(circle at 50% 20%, #151d30 0%, #080c14 100%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: var(--card);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 100;
+  }
+  .title-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .logo-badge {
+    background: linear-gradient(135deg, var(--cyan), #2563eb);
+    color: white;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 3px 6px;
+    border-radius: 4px;
+    letter-spacing: 0.5px;
+  }
+  .title {
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+  }
+  .status-badges {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid transparent;
+  }
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+  }
+  .badge-phone.connected {
+    background: rgba(34, 197, 94, 0.15);
+    color: var(--green);
+    border-color: rgba(34, 197, 94, 0.3);
+  }
+  .badge-phone.connected .dot {
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+  }
+  .badge-phone.disconnected {
+    background: rgba(239, 68, 68, 0.15);
+    color: var(--red);
+    border-color: rgba(239, 68, 68, 0.3);
+  }
+  .badge-phone.disconnected .dot {
+    background: var(--red);
+  }
+  .badge-fc.paired {
+    background: rgba(56, 189, 248, 0.15);
+    color: var(--cyan);
+    border-color: rgba(56, 189, 248, 0.3);
+  }
+  .badge-fc.paired .dot {
+    background: var(--cyan);
+    box-shadow: 0 0 8px var(--cyan);
+  }
+  .badge-fc.searching {
+    background: rgba(245, 158, 11, 0.15);
+    color: var(--amber);
+    border-color: rgba(245, 158, 11, 0.3);
+  }
+  .badge-fc.searching .dot {
+    background: var(--amber);
+    animation: pulse 1s infinite alternate;
+  }
+  @keyframes pulse { from { opacity: 0.3; } to { opacity: 1; } }
+
+  main {
+    flex: 1;
+    display: flex;
+    position: relative;
+    padding: 8px 12px;
+    gap: 12px;
+    justify-content: space-between;
+    align-items: stretch;
+  }
+
+  /* Stick Container */
+  .stick-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  .stick-labels {
+    position: absolute;
+    top: 6px;
+    display: flex;
+    justify-content: space-between;
+    width: 90%;
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 600;
+    pointer-events: none;
+  }
+  .stick-box {
+    width: 220px;
+    height: 220px;
+    max-width: 44vw;
+    max-height: 44vw;
+    background: radial-gradient(circle, rgba(30, 41, 59, 0.5) 0%, rgba(15, 23, 42, 0.8) 100%);
+    border: 2px solid var(--border);
+    border-radius: 50%;
+    position: relative;
+    box-shadow: inset 0 0 20px rgba(0,0,0,0.6), 0 4px 20px rgba(0,0,0,0.4);
+    touch-action: none;
+  }
+  .crosshair-h, .crosshair-v {
+    position: absolute;
+    background: rgba(255, 255, 255, 0.08);
+    pointer-events: none;
+  }
+  .crosshair-h {
+    top: 50%;
+    left: 10%;
+    width: 80%;
+    height: 1px;
+  }
+  .crosshair-v {
+    left: 50%;
+    top: 10%;
+    height: 80%;
+    width: 1px;
+  }
+  .stick-puck {
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #38bdf8, #0284c7);
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 4px 15px rgba(2, 132, 199, 0.6), inset 0 2px 4px rgba(255,255,255,0.4);
+    pointer-events: none;
+    transition: box-shadow 0.15s ease;
+  }
+  .stick-box.active .stick-puck {
+    box-shadow: 0 0 22px #38bdf8, inset 0 2px 6px #fff;
+  }
+  .stick-readout {
+    margin-top: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--cyan);
+    letter-spacing: 0.5px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Center Controls Column */
+  .center-panel {
+    width: 170px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+    align-items: stretch;
+    gap: 8px;
+    z-index: 10;
+  }
+  .arm-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .arm-btn {
+    width: 100%;
+    height: 48px;
+    border: none;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+  }
+  .arm-btn.disarmed {
+    background: linear-gradient(135deg, #ef4444, #b91c1c);
+    color: white;
+    box-shadow: 0 4px 15px rgba(239, 68, 68, 0.35);
+  }
+  .arm-btn.armed {
+    background: linear-gradient(135deg, #22c55e, #15803d);
+    color: white;
+    box-shadow: 0 0 20px rgba(34, 197, 94, 0.6);
+    animation: armed-glow 1.5s infinite alternate;
+  }
+  @keyframes armed-glow {
+    from { box-shadow: 0 0 15px rgba(34, 197, 94, 0.4); }
+    to { box-shadow: 0 0 25px rgba(34, 197, 94, 0.8); }
+  }
+  .arm-status {
+    font-size: 10px;
+    color: var(--muted);
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .aux-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .aux-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .mode-selector {
+    display: flex;
+    background: rgba(15, 23, 42, 0.8);
+    border-radius: 6px;
+    padding: 2px;
+    width: 100%;
+    margin-top: 2px;
+  }
+  .mode-btn {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 6px 2px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .mode-btn.active {
+    background: var(--cyan);
+    color: #041226;
+    box-shadow: 0 2px 8px rgba(56, 189, 248, 0.4);
+  }
+  .aux-btn-row {
+    display: flex;
+    gap: 6px;
+    width: 100%;
+  }
+  .aux-toggle-btn {
+    flex: 1;
+    background: rgba(30, 41, 59, 0.7);
+    border: 1px solid rgba(255,255,255,0.08);
+    color: var(--muted);
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 8px 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .aux-toggle-btn.active {
+    background: rgba(56, 189, 248, 0.2);
+    border-color: var(--cyan);
+    color: var(--cyan);
+  }
+  .zero-cut-btn {
+    background: rgba(239, 68, 68, 0.15);
+    border: 1px solid rgba(239, 68, 68, 0.3);
+    color: var(--red);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 6px;
+    border-radius: 6px;
+    cursor: pointer;
+    width: 100%;
+  }
+  .zero-cut-btn:active {
+    background: var(--red);
+    color: white;
+  }
+
+  footer {
+    background: rgba(10, 15, 26, 0.8);
+    border-top: 1px solid rgba(255,255,255,0.05);
+    padding: 4px 16px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .alert-toast {
+    position: absolute;
+    top: 50px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(239, 68, 68, 0.95);
+    color: white;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 8px 16px;
+    border-radius: 20px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+    z-index: 200;
+    display: none;
+    animation: shake 0.3s ease;
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(-50%); }
+    25% { transform: translateX(calc(-50% - 6px)); }
+    75% { transform: translateX(calc(-50% + 6px)); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title-group">
+    <div class="logo-badge">ESP-NOW</div>
+    <div class="title">ESP-FC Mobile Controller</div>
+  </div>
+  <div class="status-badges">
+    <div id="phoneBadge" class="badge badge-phone disconnected">
+      <div class="dot"></div>
+      <span id="phoneStatus">PHONE: DISCONNECTED</span>
+    </div>
+    <div id="fcBadge" class="badge badge-fc searching">
+      <div class="dot"></div>
+      <span id="fcStatus">FC: DISCOVERING...</span>
+    </div>
+  </div>
+</header>
+
+<div id="toast" class="alert-toast">LOWER THROTTLE TO ZERO TO ARM!</div>
+
+<main>
+  <!-- Left Stick: Throttle + Yaw (Mode 2) -->
+  <div class="stick-panel">
+    <div class="stick-labels">
+      <span>YAW &larr;&rarr;</span>
+      <span>&uarr; THROTTLE</span>
+    </div>
+    <div id="leftStickBox" class="stick-box">
+      <div class="crosshair-h"></div>
+      <div class="crosshair-v"></div>
+      <div id="leftPuck" class="stick-puck"></div>
+    </div>
+    <div id="leftReadout" class="stick-readout">THR: 1000 &bull; YAW: 1500</div>
+  </div>
+
+  <!-- Center Controls -->
+  <div class="center-panel">
+    <!-- ARM BUTTON -->
+    <div class="arm-card">
+      <button id="armBtn" class="arm-btn disarmed">
+        <span id="armIcon">&#9888;</span>
+        <span id="armText">DISARMED</span>
+      </button>
+      <div class="arm-status" id="armHint">Throttle must be 1000 to arm</div>
+    </div>
+
+    <!-- AUX2 FLIGHT MODE (1000/1500/2000) -->
+    <div class="aux-card">
+      <div class="aux-row">
+        <span>AUX2 MODE</span>
+      </div>
+      <div class="mode-selector">
+        <button class="mode-btn active" data-val="1000">ANGLE</button>
+        <button class="mode-btn" data-val="1500">HORIZON</button>
+        <button class="mode-btn" data-val="2000">ACRO</button>
+      </div>
+    </div>
+
+    <!-- AUX3 & AUX4 BUTTONS -->
+    <div class="aux-card">
+      <div class="aux-btn-row">
+        <button id="aux3Btn" class="aux-toggle-btn">AUX3: BEEP</button>
+        <button id="aux4Btn" class="aux-toggle-btn">AUX4: EXTRA</button>
+      </div>
+      <button id="zeroCutBtn" class="zero-cut-btn">CUT THROTTLE TO 0</button>
+    </div>
+  </div>
+
+  <!-- Right Stick: Pitch + Roll (Mode 2) -->
+  <div class="stick-panel">
+    <div class="stick-labels">
+      <span>&uarr; PITCH</span>
+      <span>ROLL &larr;&rarr;</span>
+    </div>
+    <div id="rightStickBox" class="stick-box">
+      <div class="crosshair-h"></div>
+      <div class="crosshair-v"></div>
+      <div id="rightPuck" class="stick-puck"></div>
+    </div>
+    <div id="rightReadout" class="stick-readout">PITCH: 1500 &bull; ROLL: 1500</div>
+  </div>
+</main>
+
+<footer>
+  <span id="fpsCount">TX Rate: 40 Hz</span>
+  <span id="hudChannels">R:1500 P:1500 T:1000 Y:1500 AUX1:1000 AUX2:1000 AUX3:1000 AUX4:1000</span>
+  <span id="linkPing">Ping: -- ms</span>
+</footer>
+
+<script>
+  // Disable context menu and gesture zoom
+  window.addEventListener('contextmenu', function(e) { e.preventDefault(); });
+
+  // RC Channel Values (1000 - 2000)
+  const rc = {
+    roll: 1500,     // Ch 0
+    pitch: 1500,    // Ch 1
+    throttle: 1000, // Ch 2
+    yaw: 1500,      // Ch 3
+    aux1: 1000,     // Ch 4 (ARM: 1000 disarmed, 2000 armed)
+    aux2: 1000,     // Ch 5 (Mode: 1000 Angle, 1500 Horizon, 2000 Acro)
+    aux3: 1000,     // Ch 6 (Beeper: 1000 Off, 2000 On)
+    aux4: 1000      // Ch 7
+  };
+
+  let ws = null;
+  let isWsConnected = false;
+  let lastPingSend = 0;
+  let pingMs = 0;
+  let armed = false;
+
+  // DOM Elements
+  const phoneBadge = document.getElementById('phoneBadge');
+  const phoneStatus = document.getElementById('phoneStatus');
+  const fcBadge = document.getElementById('fcBadge');
+  const fcStatus = document.getElementById('fcStatus');
+  const leftStickBox = document.getElementById('leftStickBox');
+  const leftPuck = document.getElementById('leftPuck');
+  const leftReadout = document.getElementById('leftReadout');
+  const rightStickBox = document.getElementById('rightStickBox');
+  const rightPuck = document.getElementById('rightPuck');
+  const rightReadout = document.getElementById('rightReadout');
+  const armBtn = document.getElementById('armBtn');
+  const armText = document.getElementById('armText');
+  const armIcon = document.getElementById('armIcon');
+  const armHint = document.getElementById('armHint');
+  const aux3Btn = document.getElementById('aux3Btn');
+  const aux4Btn = document.getElementById('aux4Btn');
+  const zeroCutBtn = document.getElementById('zeroCutBtn');
+  const toast = document.getElementById('toast');
+  const hudChannels = document.getElementById('hudChannels');
+  const linkPing = document.getElementById('linkPing');
+
+  function showToast(msg) {
+    if (!toast) return;
+    toast.textContent = msg;
+    toast.style.display = 'block';
+    setTimeout(function() { toast.style.display = 'none'; }, 2000);
+  }
+
+  // ARM TOGGLE LOGIC
+  armBtn.addEventListener('click', function() {
+    if (!armed) {
+      if (rc.throttle > 1050) {
+        showToast('SAFETY LOCK: LOWER THROTTLE TO ZERO TO ARM!');
+        return;
+      }
+      armed = true;
+      rc.aux1 = 2000;
+      armBtn.className = 'arm-btn armed';
+      armText.textContent = 'ARMED';
+      armIcon.innerHTML = '&#9889;';
+      armHint.textContent = 'ARMED - MOTORS LIVE';
+    } else {
+      disarm('DISARMED');
+    }
+  });
+
+  function disarm(reason) {
+    armed = false;
+    rc.aux1 = 1000;
+    armBtn.className = 'arm-btn disarmed';
+    armText.textContent = 'DISARMED';
+    armIcon.innerHTML = '&#9888;';
+    armHint.textContent = reason || 'Throttle must be 1000 to arm';
+  }
+
+  // ZERO CUT BUTTON
+  zeroCutBtn.addEventListener('click', function() {
+    rc.throttle = 1000;
+    updateLeftPuckFromValues();
+    updateUIReadouts();
+  });
+
+  // AUX2 MODE SELECTOR
+  document.querySelectorAll('.mode-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      document.querySelectorAll('.mode-btn').forEach(function(b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+      rc.aux2 = parseInt(btn.dataset.val);
+      updateUIReadouts();
+    });
+  });
+
+  // AUX3 TOGGLE
+  aux3Btn.addEventListener('click', function() {
+    if (rc.aux3 === 1000) {
+      rc.aux3 = 2000;
+      aux3Btn.classList.add('active');
+      aux3Btn.textContent = 'AUX3: ON';
+    } else {
+      rc.aux3 = 1000;
+      aux3Btn.classList.remove('active');
+      aux3Btn.textContent = 'AUX3: BEEP';
+    }
+    updateUIReadouts();
+  });
+
+  // AUX4 TOGGLE
+  aux4Btn.addEventListener('click', function() {
+    if (rc.aux4 === 1000) {
+      rc.aux4 = 2000;
+      aux4Btn.classList.add('active');
+      aux4Btn.textContent = 'AUX4: ON';
+    } else {
+      rc.aux4 = 1000;
+      aux4Btn.classList.remove('active');
+      aux4Btn.textContent = 'AUX4: EXTRA';
+    }
+    updateUIReadouts();
+  });
+
+  // DUAL JOYSTICK TOUCH HANDLING (Pointer Events)
+  let leftTouchId = null;
+  let rightTouchId = null;
+
+  function setupJoystick(box, puck, isLeft) {
+    box.addEventListener('pointerdown', function(e) {
+      e.preventDefault();
+      try { box.setPointerCapture(e.pointerId); } catch (_) {}
+      box.classList.add('active');
+      if (isLeft) leftTouchId = e.pointerId;
+      else rightTouchId = e.pointerId;
+      processMove(e, box, puck, isLeft);
+    });
+
+    box.addEventListener('pointermove', function(e) {
+      e.preventDefault();
+      if (isLeft && leftTouchId !== e.pointerId) return;
+      if (!isLeft && rightTouchId !== e.pointerId) return;
+      processMove(e, box, puck, isLeft);
+    });
+
+    function onRelease(e) {
+      e.preventDefault();
+      box.classList.remove('active');
+      if (isLeft && leftTouchId === e.pointerId) {
+        leftTouchId = null;
+        rc.yaw = 1500;
+        updateLeftPuckFromValues();
+      } else if (!isLeft && rightTouchId === e.pointerId) {
+        rightTouchId = null;
+        rc.pitch = 1500;
+        rc.roll = 1500;
+        puck.style.transform = 'translate(-50%, -50%)';
+      }
+      updateUIReadouts();
+    }
+
+    box.addEventListener('pointerup', onRelease);
+    box.addEventListener('pointercancel', onRelease);
+  }
+
+  function processMove(e, box, puck, isLeft) {
+    const b = box.getBoundingClientRect();
+    const centerX = b.left + b.width / 2;
+    const centerY = b.top + b.height / 2;
+    const maxR = (b.width / 2) - 20;
+
+    let dx = e.clientX - centerX;
+    let dy = e.clientY - centerY;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist > maxR) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+
+    puck.style.transform = 'translate(calc(-50% + ' + dx.toFixed(1) + 'px), calc(-50% + ' + dy.toFixed(1) + 'px))';
+
+    const normX = dx / maxR;
+    const normY = dy / maxR;
+
+    if (isLeft) {
+      rc.yaw = Math.round(1500 + normX * 500);
+      rc.throttle = Math.round(1500 - normY * 500);
+      rc.yaw = Math.max(1000, Math.min(2000, rc.yaw));
+      rc.throttle = Math.max(1000, Math.min(2000, rc.throttle));
+    } else {
+      rc.roll = Math.round(1500 + normX * 500);
+      rc.pitch = Math.round(1500 - normY * 500);
+      rc.roll = Math.max(1000, Math.min(2000, rc.roll));
+      rc.pitch = Math.max(1000, Math.min(2000, rc.pitch));
+    }
+    updateUIReadouts();
+  }
+
+  function updateLeftPuckFromValues() {
+    const maxR = (leftStickBox.clientWidth / 2) - 20;
+    const normX = (rc.yaw - 1500) / 500;
+    const normY = -(rc.throttle - 1500) / 500;
+    const dx = normX * maxR;
+    const dy = normY * maxR;
+    leftPuck.style.transform = 'translate(calc(-50% + ' + dx.toFixed(1) + 'px), calc(-50% + ' + dy.toFixed(1) + 'px))';
+  }
+
+  function updateUIReadouts() {
+    leftReadout.textContent = 'THR: ' + rc.throttle + ' | YAW: ' + rc.yaw;
+    rightReadout.textContent = 'PITCH: ' + rc.pitch + ' | ROLL: ' + rc.roll;
+    hudChannels.textContent = 'R:' + rc.roll + ' P:' + rc.pitch + ' T:' + rc.throttle + ' Y:' + rc.yaw +
+                              ' AUX1:' + rc.aux1 + ' AUX2:' + rc.aux2 + ' AUX3:' + rc.aux3 + ' AUX4:' + rc.aux4;
+  }
+
+  setupJoystick(leftStickBox, leftPuck, true);
+  setupJoystick(rightStickBox, rightPuck, false);
+  updateLeftPuckFromValues();
+  updateUIReadouts();
+
+  // WEBSOCKET CLIENT (ws://192.168.4.1:81/)
+  function connectWs() {
+    const host = window.location.hostname || '192.168.4.1';
+    const wsUrl = 'ws://' + host + ':81/';
+    console.log('[WS] Connecting to:', wsUrl);
+    ws = new WebSocket(wsUrl);
+    ws.binaryType = 'arraybuffer';
+
+    ws.onopen = function() {
+      console.log('[WS] Connected!');
+      isWsConnected = true;
+      phoneBadge.className = 'badge badge-phone connected';
+      phoneStatus.textContent = 'PHONE: CONNECTED';
+      lastPingSend = Date.now();
+      ws.send('P' + lastPingSend);
+    };
+
+    ws.onclose = function() {
+      console.log('[WS] Closed');
+      isWsConnected = false;
+      phoneBadge.className = 'badge badge-phone disconnected';
+      phoneStatus.textContent = 'PHONE: DISCONNECTED';
+      fcBadge.className = 'badge badge-fc searching';
+      fcStatus.textContent = 'FC: NO LINK';
+      disarm('DISCONNECTED - SAFETY DISARM');
+      setTimeout(connectWs, 1500);
+    };
+
+    ws.onerror = function(e) {
+      console.error('[WS] Error:', e);
+      try { ws.close(); } catch (_) {}
+    };
+
+    ws.onmessage = function(e) {
+      try {
+        const data = JSON.parse(e.data);
+        if (data.fc === 1) {
+          fcBadge.className = 'badge badge-fc paired';
+          fcStatus.textContent = 'FC: PAIRED (CH ' + (data.ch || 1) + ')';
+        } else {
+          fcBadge.className = 'badge badge-fc searching';
+          fcStatus.textContent = 'FC: DISCOVERING...';
+        }
+        if (data.t) {
+          pingMs = Date.now() - parseInt(data.t);
+          linkPing.textContent = 'Ping: ' + pingMs + ' ms';
+        }
+      } catch (err) {
+        console.warn('[WS] Parse err:', err);
+      }
+    };
+  }
+
+  // Continuous transmission loop at 40 Hz (every 25 ms)
+  setInterval(function() {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      const buf = new Uint16Array(8);
+      buf[0] = rc.roll;
+      buf[1] = rc.pitch;
+      buf[2] = rc.throttle;
+      buf[3] = rc.yaw;
+      buf[4] = rc.aux1;
+      buf[5] = rc.aux2;
+      buf[6] = rc.aux3;
+      buf[7] = rc.aux4;
+      ws.send(buf.buffer);
+
+      const now = Date.now();
+      if (now - lastPingSend > 1000) {
+        lastPingSend = now;
+        ws.send('P' + now);
+      }
+    }
+  }, 25);
+
+  connectWs();
+</script>
+</body>
+</html>

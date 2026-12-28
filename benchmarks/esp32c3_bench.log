@@ -1,0 +1,42 @@
+# YKM-FC v2.0 Raw Benchmark Log - ESP32-C3 SuperMini (COM71)
+# Captured: 2026-12-28 05:52:08 +0530
+# Live Channel 1 peer TX: BL602 Ai-WB2-M1-I (COM30, external 2.4 GHz IPEX PCB antenna)
+# Motors: FORCED OFF (PWM=0)
+
+=== BOARD_INFO ===
+PLATFORM=ESP32-C3-SuperMini
+MODE=BENCHMARK_MODE (MOTORS=FORCED_OFF PWM=0)
+CPU_MHZ=160
+FPU=NO_HW_FPU_SOFTFLOAT (RV32IMC)
+MAC=1C:DB:D4:35:F0:6C
+RADIO=esp_now.h CH=1 OK=1
+IMU=MPU6050 SDA=8 SCL=9 I2C_HZ=400000 DLPF=42Hz WHO_AM_I=0x68 OK=1
+GYRO_BIAS=X:197.75 Y:-256.50 Z:-13.06
+RX_TOTAL raw=0 valid=0 invalid=0 last_rssi=0dBm tx_beacon=0
+==================
+
+=== BENCH_START ===
+TARGET=ESP32-C3_SuperMini ITERATIONS=1000 MOTORS=OFF_PWM_0
+SAMPLE i=0 total_us=629 i2c_us=497 math_us=132 roll=-175.77 pitch=3.11 m=73.8,159.5,65.7,160.0
+SAMPLE i=100 total_us=560 i2c_us=452 math_us=108 roll=-175.79 pitch=3.10 m=74.2,159.7,65.3,159.8
+SAMPLE i=200 total_us=560 i2c_us=453 math_us=107 roll=-175.82 pitch=3.11 m=74.5,159.9,65.0,159.6
+SAMPLE i=300 total_us=559 i2c_us=452 math_us=107 roll=-175.81 pitch=3.14 m=74.9,160.1,64.6,159.4
+SAMPLE i=400 total_us=560 i2c_us=453 math_us=107 roll=-175.82 pitch=3.16 m=75.3,160.3,64.2,159.2
+SAMPLE i=500 total_us=560 i2c_us=452 math_us=108 roll=-175.74 pitch=3.13 m=75.7,160.5,63.8,159.0
+SAMPLE i=600 total_us=559 i2c_us=452 math_us=107 roll=-175.81 pitch=3.12 m=76.1,160.6,63.4,158.9
+SAMPLE i=700 total_us=559 i2c_us=452 math_us=107 roll=-175.76 pitch=3.11 m=76.5,160.8,63.0,158.7
+SAMPLE i=800 total_us=560 i2c_us=452 math_us=108 roll=-175.80 pitch=3.12 m=76.9,161.0,62.6,158.5
+SAMPLE i=900 total_us=560 i2c_us=452 math_us=108 roll=-175.80 pitch=3.13 m=77.2,161.2,62.3,158.3
+WALL_MS=589.782 I2C_ERRORS=0 SINK=459.00
+TOTAL_US min=559 avg=577.16 max=1180 jitter=621 stddev=65.01 p50=560 p95=702 p99=896 max_hz=1732.6
+I2C_US   min=452 avg=464.69 max=1001 jitter=549 stddev=50.61 p50=452 p95=566 p99=709
+MATH_US  min=107 avg=112.47 max=589 jitter=482 stddev=22.37 p50=108 p95=139 p99=212 max_hz=8891.5
+CPU_BUDGET_AT_250HZ=14.43%
+CH1_RX_DURING_BENCH raw=30 valid=30 invalid=0 last_rssi=-53dBm last_src=A8:17:10:D8:CF:3B
+=== BENCH_END ===
+[READY] uptime_ms=13343 rx_valid=70 beacon=0
+
+=== RX_WINDOW_START ms=3000 CH=1 ===
+RX_WINDOW_RESULT raw=151 valid=151 invalid=0 rate_hz=50.33 last_rssi=-53dBm src=A8:17:10:D8:CF:3B last_ch=1500,1500,1000,1500,-100
+=== RX_WINDOW_END ===
+[READY] uptime_ms=16650 rx_valid=236 beacon=0

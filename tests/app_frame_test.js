@@ -5,7 +5,7 @@ const fs = require('fs');
 const vm = require('vm');
 
 const html = fs.readFileSync('app/controller_app.html', 'utf8');
-const bridge = fs.readFileSync('firmware-tx/firmware-tx.ino', 'utf8');
+const bridge = fs.readFileSync('firmware-tx-esp12/firmware-tx-esp12.ino', 'utf8');
 const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
 assert(scriptMatch, 'controller script must exist');
 assert(bridge.includes('decodeLittleEndianU16(payload + i * 2)'));

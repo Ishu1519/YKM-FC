@@ -1,0 +1,63 @@
+# YKM-FC v2.0 Hardened Polling I2C Benchmark Log - BL602 Ai-WB2-M1-I (COM30)
+# Captured: 2026-12-28 06:09:59 +0530
+# Antenna: External 2.4 GHz IPEX PCB antenna attached
+# IMU: MPU-6500 compatible die (WHO_AM_I=0x70) on SDA=GPIO21, SCL=GPIO0, 400 kHz, 42 Hz DLPF
+# Driver: Direct BL602 register-polling I2C (8+6 byte FIFO-safe split, 1800 us timeout, deglitch=4, 9-pulse SCL recovery)
+# Radio: bl602_blnow Channel 1 with lock-free double-buffered 14-byte RC mailbox (fast-reject, zero heap/logging)
+# Safety: PWM_CH0/PWM_CH1 unbound, motors OFF; COM71 (ESP32-C3 drone) untouched
+
+=== BOARD_INFO ===
+PLATFORM=BL602_Ai-WB2-M1-I
+MODE=BENCHMARK_MODE (PWM_CH0/PWM_CH1 UNBOUND, MOTORS=OFF_PWM_0)
+CPU_MHZ=160 (RV32IMAFC + HW_SP_FPU ilp32f)
+ANTENNA=External 2.4 GHz IPEX PCB
+MAC=A8:17:10:D8:CF:3B
+RADIO=bl602_blnow CH=1 READY=1 PHY=802.11b_1Mbps_DSSS FAST_RC_DBLBUF=1
+IMU=MPU6500_COMPAT(0x68) SDA=21 SCL=0 I2C_HZ=400000 DRIVER=DIRECT_POLLING_8PLUS6 TIMEOUT_US=1800 DEGLITCH=4 DLPF=42Hz WHO_AM_I=0x70 OK=1
+GYRO_BIAS=X:-138.78 Y:337.95 Z:119.25
+I2C_STATS nak=0 arb=0 fer=0 ovf=0 timeout=0 recover=1 last_err=0 last_sts=0x00000000
+RX_TOTAL sniffer_all=48 raw_espnow=0 valid_rc=0 invalid_rc=0 blnow_tx=0 beacon_tx=0
+==================
+
+=== BENCH_START label=LIVE_SNIFFER_1000 ITERATIONS=1000 I2C_HZ=400000 PREEMPT_STRESS=0 ===
+SAMPLE i=0 total_us=582 i2c_us=528 math_us=54 roll=-163.83 pitch=-2.32 m=71.7,157.2,67.8,162.3
+SAMPLE i=100 total_us=520 i2c_us=510 math_us=10 roll=-163.66 pitch=-2.24 m=71.4,157.7,68.1,161.8
+SAMPLE i=200 total_us=527 i2c_us=510 math_us=17 roll=-163.40 pitch=-2.59 m=71.3,157.4,68.2,162.1
+SAMPLE i=300 total_us=512 i2c_us=502 math_us=10 roll=-163.45 pitch=-2.49 m=71.6,157.1,67.9,162.4
+SAMPLE i=400 total_us=528 i2c_us=510 math_us=18 roll=-163.50 pitch=-2.55 m=71.0,157.4,68.5,162.1
+SAMPLE i=500 total_us=566 i2c_us=512 math_us=54 roll=-163.50 pitch=-2.60 m=71.7,156.4,67.8,163.1
+SAMPLE i=600 total_us=512 i2c_us=502 math_us=10 roll=-163.49 pitch=-2.47 m=71.5,156.5,68.0,163.0
+SAMPLE i=700 total_us=596 i2c_us=532 math_us=64 roll=-163.47 pitch=-2.18 m=71.6,156.9,67.9,162.6
+SAMPLE i=800 total_us=512 i2c_us=502 math_us=10 roll=-163.51 pitch=-2.36 m=71.6,156.7,67.9,162.8
+SAMPLE i=900 total_us=512 i2c_us=503 math_us=9 roll=-163.54 pitch=-2.44 m=71.6,156.3,67.9,163.2
+WALL_MS=598.615 I2C_ERRORS=0 SINK=459.00 PREEMPT_HITS=0
+I2C_BREAKDOWN nak=0 arb=0 fer=0 ovf=0 timeout=0 recover=0 last_err=0 last_sts=0x00000000
+TOTAL_US min=510 avg=531.10 max=1125 jitter=615 stddev=46.76 p50=522 p95=577 p99=773 max_hz=1882.9
+I2C_US   min=500 avg=513.25 max=985 jitter=485 stddev=36.18 p50=510 p95=534 p99=736
+MATH_US  min=9 avg=17.85 max=140 jitter=131 stddev=14.97 p50=12 p95=37 p99=96 max_hz=56009.9
+CPU_BUDGET_AT_250HZ=13.28%
+CH1_RX_DURING_BENCH sniffer_all=26 raw=0 valid=0 invalid=0 last_rssi=0dBm last_src=FF:FF:FF:FF:FF:FF
+=== BENCH_END ===
+
+=== BENCH_START label=SYNTH_PREEMPT_50HZ_1000 ITERATIONS=1000 I2C_HZ=400000 PREEMPT_STRESS=1 ===
+SAMPLE i=0 total_us=553 i2c_us=516 math_us=37 roll=-163.82 pitch=-2.45 m=71.1,157.7,68.4,161.8
+SAMPLE i=100 total_us=511 i2c_us=501 math_us=10 roll=-163.46 pitch=-2.59 m=71.3,157.0,68.2,162.5
+SAMPLE i=200 total_us=511 i2c_us=502 math_us=9 roll=-163.56 pitch=-2.41 m=71.5,157.1,68.0,162.4
+SAMPLE i=300 total_us=512 i2c_us=502 math_us=10 roll=-163.48 pitch=-2.11 m=71.4,157.6,68.1,161.9
+SAMPLE i=400 total_us=520 i2c_us=510 math_us=10 roll=-163.50 pitch=-2.51 m=71.2,156.5,68.3,163.0
+SAMPLE i=500 total_us=520 i2c_us=510 math_us=10 roll=-163.61 pitch=-2.22 m=71.9,157.0,67.6,162.5
+SAMPLE i=600 total_us=512 i2c_us=502 math_us=10 roll=-163.49 pitch=-2.44 m=71.3,156.6,68.2,162.9
+SAMPLE i=700 total_us=522 i2c_us=510 math_us=12 roll=-163.46 pitch=-2.51 m=71.8,156.3,67.7,163.2
+SAMPLE i=800 total_us=528 i2c_us=510 math_us=18 roll=-163.52 pitch=-2.20 m=71.6,156.8,67.9,162.7
+SAMPLE i=900 total_us=511 i2c_us=502 math_us=9 roll=-163.53 pitch=-2.47 m=71.4,156.5,68.1,163.0
+WALL_MS=604.980 I2C_ERRORS=0 SINK=459.00 PREEMPT_HITS=32
+I2C_BREAKDOWN nak=0 arb=0 fer=0 ovf=0 timeout=0 recover=0 last_err=0 last_sts=0x00000000
+TOTAL_US min=510 avg=536.97 max=1027 jitter=517 stddev=64.93 p50=520 p95=647 p99=892 max_hz=1862.3
+I2C_US   min=501 avg=519.91 max=957 jitter=456 stddev=54.35 p50=510 p95=566 p99=827
+MATH_US  min=9 avg=17.06 max=392 jitter=383 stddev=19.08 p50=10 p95=37 p99=102 max_hz=58623.5
+CPU_BUDGET_AT_250HZ=13.42%
+CH1_RX_DURING_BENCH sniffer_all=63 raw=32 valid=32 invalid=0 last_rssi=-50dBm last_src=1C:DB:D4:35:F0:6C
+=== BENCH_END ===
+=== BENCH_START label=SYNTH_PREEMPT_50HZ_SOAK_5000 ITERATIONS=5000 I2C_HZ=400000 PREEMPT_STRESS=1 ===
+SAMPLE i=0 total_us=585 i2c_us=529 math_us=56 roll=-163.85 pitch=-2.44 m=71.4,157.5,68.1,162.0
+SAMPLE i=500 total_us=529 i2c_us=511 math_us=18 roll=-163.48 pitch=-2.49 m=71.6,156.8,67.9,162.7

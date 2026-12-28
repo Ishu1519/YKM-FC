@@ -1,0 +1,41 @@
+# YKM-FC v2.0 Raw Benchmark Log - BL602 Ai-WB2-M1-I (COM30)
+# Captured: 2026-12-28 05:52:15 +0530
+# Live Channel 1 peer TX: ESP32-C3 SuperMini (COM71)
+# Antenna: External 2.4 GHz IPEX PCB antenna attached
+# Motors / PWM: PWM_CH0/PWM_CH1 UNBOUND (GPIO0=SCL, GPIO21=SDA), MOTORS OFF
+
+=== BOARD_INFO ===
+PLATFORM=BL602_Ai-WB2-M1-I
+MODE=BENCHMARK_MODE (PWM_CH0/PWM_CH1 UNBOUND, MOTORS=OFF_PWM_0)
+CPU_MHZ=160 (RV32IMAFC + HW_SP_FPU ilp32f)
+ANTENNA=External 2.4 GHz IPEX PCB
+MAC=A8:17:10:D8:CF:3B
+RADIO=bl602_blnow CH=1 READY=1 PHY=802.11b_1Mbps_DSSS
+IMU=MPU6050 SDA=21 SCL=0 I2C_HZ=400000 DLPF=42Hz WHO_AM_I=0x70 OK=1
+GYRO_BIAS=X:-147.17 Y:331.12 Z:118.72
+RX_TOTAL raw=0 valid=0 invalid=0 last_rssi=0dBm blnow_tx=250 blnow_rx=0 beacon_tx=0
+==================
+
+=== BENCH_START ===
+TARGET=BL602_Ai-WB2-M1-I ITERATIONS=1000 MOTORS=OFF_PWM_0
+SAMPLE i=0 total_us=422 i2c_us=406 math_us=16 roll=-163.48 pitch=-2.67 m=71.3,157.4,68.2,162.1
+SAMPLE i=100 total_us=637 i2c_us=577 math_us=60 roll=-163.36 pitch=-2.55 m=71.4,157.4,68.1,162.1
+SAMPLE i=200 total_us=404 i2c_us=394 math_us=10 roll=-163.40 pitch=-2.49 m=71.3,157.3,68.2,162.2
+SAMPLE i=300 total_us=403 i2c_us=394 math_us=9 roll=-163.30 pitch=-2.34 m=71.5,157.2,68.0,162.3
+SAMPLE i=400 total_us=403 i2c_us=394 math_us=9 roll=-163.19 pitch=-2.41 m=71.3,157.5,68.2,162.0
+SAMPLE i=500 total_us=410 i2c_us=394 math_us=16 roll=-163.42 pitch=-2.48 m=71.8,156.5,67.7,163.0
+SAMPLE i=600 total_us=403 i2c_us=393 math_us=10 roll=-163.28 pitch=-2.40 m=71.3,157.0,68.2,162.5
+SAMPLE i=700 total_us=403 i2c_us=394 math_us=9 roll=-163.24 pitch=-2.37 m=71.5,156.8,68.0,162.7
+SAMPLE i=800 total_us=405 i2c_us=395 math_us=10 roll=-163.30 pitch=-2.25 m=71.7,156.5,67.8,163.0
+SAMPLE i=900 total_us=408 i2c_us=394 math_us=14 roll=-163.41 pitch=-2.57 m=71.9,155.9,67.6,163.6
+WALL_MS=1118.261 I2C_ERRORS=34 SINK=459.00
+TOTAL_US min=403 avg=1052.60 max=20248 jitter=19845 stddev=3417.43 p50=405 p95=508 p99=19186 max_hz=950.0
+I2C_US   min=393 avg=1037.61 max=20172 jitter=19779 stddev=3407.76 p50=395 p95=448 p99=19121
+MATH_US  min=9 avg=14.99 max=280 jitter=271 stddev=16.59 p50=10 p95=60 p99=76 max_hz=66711.1
+CPU_BUDGET_AT_250HZ=26.32%
+CH1_RX_DURING_BENCH raw=46 valid=46 invalid=0 last_rssi=-51dBm last_src=1C:DB:D4:35:F0:6C
+=== BENCH_END ===
+
+=== RX_WINDOW_START ms=3000 CH=1 ===
+RX_WINDOW_RESULT raw=145 valid=145 invalid=0 rate_hz=48.33 last_rssi=-50dBm src=1C:DB:D4:35:F0:6C last_ch=1500,1500,1000,1500,-100
+=== RX_WINDOW_END ===

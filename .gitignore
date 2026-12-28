@@ -1,0 +1,19 @@
+# Safety: never push large flash backup binaries to GitHub
+backups/
+*.bin
+*.elf
+*.map
+*.ota
+
+# Build outputs
+build/
+.pio/
+__pycache__/
+*.pyc
+*.exe
+*.o
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
